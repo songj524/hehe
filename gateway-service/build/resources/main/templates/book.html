@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Book Management</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body>
+<div class="container mt-5">
+    <h1>Book List</h1>
+
+    <!-- 도서 목록 테이블 -->
+    <table class="table" id="bookTable">
+        <thead>
+        <tr>
+            <th>도서 제목</th>
+            <th>저자</th>
+            <th>내용</th>
+            <th>Actions</th>
+        </tr>
+        </thead>
+        <tbody>
+        <!-- 도서 목록은 여기서 동적으로 추가됩니다. -->
+        </tbody>
+    </table>
+
+    <hr>
+
+    <!-- 새 도서 추가 폼 -->
+    <h2>Add New Book</h2>
+    <form id="addBookForm">
+        <div class="mb-3">
+            <label for="title" class="form-label">도서 제목</label>
+            <input type="text" class="form-control" id="title" required>
+        </div>
+        <div class="mb-3">
+            <label for="author" class="form-label">저자</label>
+            <input type="text" class="form-control" id="author" required>
+        </div>
+        <div class="mb-3">
+            <label for="description" class="form-label">내용</label>
+            <textarea class="form-control" id="description"></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">Save</button>
+    </form>
+
+    <hr>
+
+    <!-- 도서 수정 폼 -->
+    <h2>Edit Book</h2>
+    <form id="editBookForm" style="display: none;">
+        <input type="hidden" id="editBookId">
+        <div class="mb-3">
+            <label for="editTitle" class="form-label">도서 제목</label>
+            <input type="text" class="form-control" id="editTitle" required>
+        </div>
+        <div class="mb-3">
+            <label for="editAuthor" class="form-label">저자</label>
+            <input type="text" class="form-control" id="editAuthor" required>
+        </div>
+        <div class="mb-3">
+            <label for="editDescription" class="form-label">내용</label>
+            <textarea class="form-control" id="editDescription"></textarea>
+        </div>
+        <button type="submit" class="btn btn-success">Update</button>
+    </form>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    const apiUrl = '/api/books'; // API URL
+
+    // 도서 목록 로드
+    function loadBooks() {
+        fetch(apiUrl)
+            .then(response => response.json())
+            .then(books => {
+                const tableBody = document.querySelector('#bookTable tbody');
+                tableBody.innerHTML = '';  // 기존 목록 초기화
+
+                books.forEach(book => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${book.title}</td>
+                        <td>${book.author}</td>
+                        <td>${book.description}</td>
+                        <td>
+                            <button class="btn btn-warning edit-btn" data-id="${book.id}">Edit</button>
+                            <button class="btn btn-danger delete-btn" data-id="${book.id}">Delete</button>
+                        </td>
+                    `;
+                    tableBody.appendChild(row);
+                });
+
+                // 수정 버튼 클릭 이벤트
+                document.querySelectorAll('.edit-btn').forEach(button => {
+                    button.addEventListener('click', function() {
+                        const bookId = this.getAttribute('data-id');
+                        editBook(bookId); // 수정 폼을 띄움
+                    });
+                });
+
+                // 삭제 버튼 클릭 이벤트
+                document.querySelectorAll('.delete-btn').forEach(button => {
+                    button.addEventListener('click', function() {
+                        const bookId = this.getAttribute('data-id');
+                        if (confirm("Are you sure you want to delete this book?")) {
+                            deleteBook(bookId);
+                        }
+                    });
+                });
+            });
+    }
+
+    // 도서 수정 폼 띄우기
+    function editBook(id) {
+        fetch(`${apiUrl}/${id}`)
+            .then(response => response.json())
+            .then(book => {
+                document.getElementById('editBookId').value = book.id;
+                document.getElementById('editTitle').value = book.title;
+                document.getElementById('editAuthor').value = book.author;
+                document.getElementById('editDescription').value = book.description;
+                document.getElementById('editBookForm').style.display = 'block';  // 수정 폼 보이기
+                document.getElementById('addBookForm').style.display = 'none';  // 추가 폼 숨기기
+            });
+    }
+
+    // 도서 수정
+    document.getElementById('editBookForm').addEventListener('submit', function(event) {
+        event.preventDefault();
+
+        const id = document.getElementById('editBookId').value;
+        const title = document.getElementById('editTitle').value;
+        const author = document.getElementById('editAuthor').value;
+        const description = document.getElementById('editDescription').value;
+
+        const book = { title, author, description };
+
+        fetch(`${apiUrl}/${id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(book)
+        })
+            .then(response => {
+                if (response.ok) {
+                    loadBooks();  // 도서 목록 새로고침
+                    document.getElementById('editBookForm').style.display = 'none'; // 수정 폼 숨기기
+                    document.getElementById('addBookForm').style.display = 'block'; // 추가 폼 보이기
+                } else {
+                    alert('Failed to update book');
+                }
+            });
+    });
+
+    // 도서 삭제
+    function deleteBook(id) {
+        fetch(`${apiUrl}/${id}`, { method: 'DELETE' })
+            .then(response => {
+                if (response.ok) {
+                    loadBooks();  // 도서 목록 새로고침
+                } else {
+                    alert('Failed to delete book');
+                }
+            });
+    }
+
+    // 도서 추가
+    document.getElementById('addBookForm').addEventListener('submit', function(event) {
+        event.preventDefault();
+
+        const title = document.getElementById('title').value;
+        const author = document.getElementById('author').value;
+        const description = document.getElementById('description').value;
+
+        const book = { title, author, description };
+
+        fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(book)
+        })
+            .then(response => {
+                if (response.ok) {
+                    loadBooks();  // 도서 목록 새로고침
+                    document.getElementById('addBookForm').reset();  // 폼 리셋
+                } else {
+                    alert('Failed to add book');
+                }
+            });
+    });
+
+    // 페이지 로딩 시 도서 목록을 불러옵니다.
+    window.onload = loadBooks;
+</script>
+</body>
+</html>
